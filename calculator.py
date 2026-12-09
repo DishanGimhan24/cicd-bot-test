@@ -144,3 +144,4 @@ def run_billing_suite():
 
 if __name__ == "__main__":
     run_billing_suite()
+    # If no assertion errors are raised, all tests have passed successfully.
