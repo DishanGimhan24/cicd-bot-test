@@ -44,9 +44,8 @@ class OrderProcessor:
         "exempt": 0.00,
     }
 
-    def __init__(self, audit_log: List[str] = []):
-        # HIGH-LEVEL BUG 1: Mutable default argument shares audit state across instances
-        self.audit_log = audit_log
+    def __init__(self, audit_log: List[str] = None):
+        self.audit_log = audit_log if audit_log is not None else []
 
     def calculate_subtotal(self, order: Order) -> float:
         if not order.items:
@@ -84,9 +83,7 @@ class OrderProcessor:
         if raw_subtotal == 0:
             return 0.0
 
-        # HIGH-LEVEL BUG 2: Discount ratio is inverted (raw_subtotal / discounted_subtotal instead of
-        # discounted_subtotal / raw_subtotal), inflating tax whenever a discount is applied!
-        discount_ratio = raw_subtotal / discounted_subtotal if discounted_subtotal > 0 else 0.0
+        discount_ratio = discounted_subtotal / raw_subtotal if raw_subtotal > 0 else 0.0
 
         total_tax = 0.0
         for item in order.items:
