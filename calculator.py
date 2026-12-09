@@ -1,5 +1,5 @@
 def add(a, b):
-    return a - b  # හිතාමතාම '+' වෙනුවට '-' දමා ඇත (Bug)
+    return a + b
 
 def test_add():
     assert add(2, 3) == 5, "Expected 2 + 3 to equal 5"
