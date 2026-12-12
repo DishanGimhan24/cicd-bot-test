@@ -87,7 +87,9 @@ class OrderProcessor:
 
         total_tax = 0.0
         for item in order.items:
-            rate = self.TAX_RATES.get(item.category, self.TAX_RATES["standard"])
+            if item.category not in self.TAX_RATES:
+                raise BillingError(f"Unknown tax category: {item.category}")
+            rate = self.TAX_RATES[item.category]
             item_total = item.unit_price * item.quantity
             adjusted_item_total = item_total * discount_ratio
             total_tax += adjusted_item_total * rate
@@ -140,6 +142,18 @@ def run_billing_suite():
     assert len(processor_2.audit_log) == 0, (
         f"Audit log state leak detected across OrderProcessor instances: {processor_2.audit_log}"
     )
+
+    invalid_category_order = Order(
+        order_id="ORD-1002",
+        customer_tier="regular",
+        items=[LineItem(sku="UNK-01", name="Unknown category item", unit_price=10.00, quantity=1, category="unknown")],
+    )
+    try:
+        OrderProcessor().finalize_invoice(invalid_category_order)
+    except BillingError as error:
+        assert str(error) == "Unknown tax category: unknown"
+    else:
+        raise AssertionError("Expected BillingError for unknown tax category")
 
 
 if __name__ == "__main__":
