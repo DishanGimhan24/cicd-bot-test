@@ -92,6 +92,7 @@ class OrderProcessor:
 def run_billing_suite():
     failures = []
 
+    # Test 1: Fails due to Bug 2 (18.675 floors to 18.67 instead of rounding to 18.68)
     try:
         order_1 = Order(
             order_id="ORD-1001",
@@ -109,12 +110,14 @@ def run_billing_suite():
     except Exception as e:
         failures.append(f"[Test 1 - Tax Rounding] {type(e).__name__}: {e}")
 
+    # Test 2: Audit log state isolation
     try:
         processor_2 = OrderProcessor()
         assert len(processor_2.audit_log) == 0, f"audit_log leaked across instances: {processor_2.audit_log}"
     except Exception as e:
         failures.append(f"[Test 2 - State Leak] {type(e).__name__}: {e}")
 
+    # Test 3: Promo & multi-quantity
     try:
         order_3 = Order(
             order_id="ORD-1003",
@@ -129,6 +132,7 @@ def run_billing_suite():
     except Exception as e:
         failures.append(f"[Test 3 - Promo & Quantity] {type(e).__name__}: {e}")
 
+    # Test 4: Zero-floor clamp
     try:
         order_4 = Order(
             order_id="ORD-1004",
@@ -141,6 +145,7 @@ def run_billing_suite():
     except Exception as e:
         failures.append(f"[Test 4 - Negative Floor] {type(e).__name__}: {e}")
 
+    # Test 5: Negative unit price validation
     try:
         bad_price_order = Order(
             order_id="ORD-1005",
@@ -154,6 +159,7 @@ def run_billing_suite():
     except Exception as e:
         failures.append(f"[Test 5 - Negative Price Validation] Unexpected {type(e).__name__}: {e}")
 
+    # Test 6: Fails due to Bug 1 (whitespace-only promo code should be ignored, not rejected)
     try:
         order_6 = Order(
             order_id="ORD-1006",
