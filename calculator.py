@@ -51,8 +51,7 @@ class OrderProcessor:
         order.applied_discounts["tier"] = tier_discount
 
         promo_discount = 0.0
-        # NEW BUG 1: Whitespace-only promo codes like "   " are not treated as empty
-        if order.promo_code:
+        if order.promo_code and order.promo_code.strip():
             clean_promo = order.promo_code.strip().upper()
             if clean_promo not in self.PROMO_CODES:
                 raise BillingError(f"Invalid promo code: {order.promo_code}")
@@ -74,8 +73,7 @@ class OrderProcessor:
             item_total = item.unit_price * item.quantity
             adjusted_item_total = item_total * discount_ratio
             total_tax += adjusted_item_total * rate
-        # NEW BUG 2: Uses math.floor truncation instead of standard round(total_tax, 2)
-        return math.floor(total_tax * 100) / 100
+        return round(total_tax, 2)
 
     def finalize_invoice(self, order: Order) -> Dict[str, float]:
         raw_subtotal = self.calculate_subtotal(order)
