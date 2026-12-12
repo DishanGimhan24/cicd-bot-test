@@ -156,6 +156,6 @@ def run_billing_suite():
         raise AssertionError("Expected BillingError for unknown tax category")
 
 
-if __name__ == "__main__":
+if __name__ == "__main__"
     run_billing_suite()
     # If no assertion errors are raised, all tests have passed successfully.
