@@ -68,6 +68,7 @@ class OrderProcessor:
 
         promo_discount = 0.0
         if order.promo_code:
+            # NEW BUG 1: Case-sensitive lookup fails on lowercase/mixed-case promo codes like "save20"
             if order.promo_code not in self.PROMO_CODES:
                 raise BillingError(f"Invalid promo code: {order.promo_code}")
             promo_discount = self.PROMO_CODES[order.promo_code]
@@ -90,7 +91,8 @@ class OrderProcessor:
             if item.category not in self.TAX_RATES:
                 raise BillingError(f"Unknown tax category: {item.category}")
             rate = self.TAX_RATES[item.category]
-            item_total = item.unit_price * item.quantity
+            # NEW BUG 2: Multiplies by unit_price only, ignoring item.quantity on multi-unit items
+            item_total = item.unit_price
             adjusted_item_total = item_total * discount_ratio
             total_tax += adjusted_item_total * rate
 
@@ -127,11 +129,6 @@ def run_billing_suite():
     processor_1 = OrderProcessor()
     invoice_1 = processor_1.finalize_invoice(order_1)
 
-    # Expected math:
-    # Raw subtotal = 150 + 50 = 200.00
-    # Gold discount (12% of 200) = 24.00; Promo = 10.00 -> Discounted subtotal = 166.00 (ratio = 166/200 = 0.83)
-    # Tax: Electronics (150 * 0.83 * 0.15 = 18.675 -> 18.68) + Exempt (0) = 18.68
-    # Grand total = 166.00 + 18.68 = 184.68
     assert invoice_1["grand_total"] == 184.68, (
         f"Invoice calculation mismatch for {order_1.order_id}: "
         f"expected grand_total=184.68, got {invoice_1['grand_total']} (tax={invoice_1['tax']})"
@@ -143,6 +140,7 @@ def run_billing_suite():
         f"Audit log state leak detected across OrderProcessor instances: {processor_2.audit_log}"
     )
 
+    # Test 3: Unknown tax category validation
     invalid_category_order = Order(
         order_id="ORD-1002",
         customer_tier="regular",
@@ -155,7 +153,24 @@ def run_billing_suite():
     else:
         raise AssertionError("Expected BillingError for unknown tax category")
 
+    # Test 4: Multi-quantity items and lowercase promo code handling
+    # Raw subtotal = 40.00 * 3 = 120.00
+    # Silver discount (5%) = 6.00; Promo ("save20") = 20.00 -> Discounted subtotal = 94.00
+    # Tax (standard 8% on 94.00) = 7.52 -> Grand total = 101.52
+    order_3 = Order(
+        order_id="ORD-1003",
+        customer_tier="silver",
+        promo_code="save20",
+        items=[
+            LineItem(sku="USB-03", name="USB-C Hub", unit_price=40.00, quantity=3, category="standard"),
+        ],
+    )
+    invoice_3 = OrderProcessor().finalize_invoice(order_3)
+    assert invoice_3["grand_total"] == 101.52, (
+        f"Invoice calculation mismatch for {order_3.order_id}: "
+        f"expected grand_total=101.52, got {invoice_3['grand_total']} (tax={invoice_3['tax']})"
+    )
 
-if __name__ == "__main__"
+
+if __name__ == "__main__":
     run_billing_suite()
-    # If no assertion errors are raised, all tests have passed successfully.
